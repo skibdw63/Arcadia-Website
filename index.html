@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Arcadia Store — Play in Browser or Desktop App</title>
+  <style>
+    * { box-sizing: border-box; font-family: 'Segoe UI', sans-serif; }
+    body { margin: 0; background: #1b2838; color: #c7d5e0; }
+    header {
+      background: #171a21; padding: 16px 28px; display: flex;
+      justify-content: space-between; align-items: center; border-bottom: 1px solid #2a475e;
+    }
+    .brand { font-size: 22px; font-weight: 800; letter-spacing: 2px; color: #66c0f4; }
+    .btn-download-launcher {
+      background: #5c7e10; color: #fff; text-decoration: none; padding: 10px 18px;
+      border-radius: 4px; font-weight: bold; font-size: 14px;
+    }
+    .container { max-width: 1080px; margin: 28px auto; padding: 0 20px; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(310px, 1fr)); gap: 20px; }
+    .card {
+      background: #16202d; border-radius: 6px; overflow: hidden;
+      border: 1px solid #2a475e; display: flex; flex-direction: column;
+    }
+    .card-banner {
+      height: 140px; background: linear-gradient(135deg, #2a475e, #1b2838);
+      background-size: cover; background-position: center;
+      display: flex; align-items: center; justify-content: center; font-size: 22px; font-weight: bold; color: #fff;
+    }
+    .card-body { padding: 16px; flex: 1; display: flex; flex-direction: column; justify-content: space-between; }
+    .tag { background: #2a475e; color: #66c0f4; font-size: 11px; padding: 3px 8px; border-radius: 3px; margin-right: 6px; }
+    .btn-row { display: flex; gap: 8px; margin-top: 14px; }
+    .btn {
+      flex: 1; padding: 9px 12px; border: none; border-radius: 4px; text-align: center;
+      text-decoration: none; font-weight: bold; cursor: pointer; color: #fff; font-size: 13px;
+    }
+    .btn-browser { background: #2a475e; }
+    .btn-arcadia { background: #1a9fff; }
+    .devlog-box { background: #101822; padding: 10px; border-radius: 4px; margin-top: 12px; font-size: 12px; border-left: 3px solid #ccff00; }
+    dialog { background: #171a21; color: #fff; border: 1px solid #66c0f4; border-radius: 8px; padding: 0; width: 90vw; height: 85vh; }
+    dialog::backdrop { background: rgba(0, 0, 0, 0.8); }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">ARCADIA WEB</div>
+    <!-- Replace href with your GitHub Releases link for Arcadia Setup 1.0.0.exe -->
+    <a class="btn-download-launcher" href="https://github.com/YOUR_USERNAME/arcadia/releases/latest">⬇ Download Arcadia (.exe)</a>
+  </header>
+
+  <div class="container">
+    <div id="store-grid" class="grid"></div>
+  </div>
+
+  <dialog id="player-modal">
+    <div style="background:#171a21; padding:10px 16px; display:flex; justify-content:space-between;">
+      <span id="player-title">Playing in Browser</span>
+      <button style="background:#c94a4a; color:#fff; border:none; padding:4px 10px; cursor:pointer;" onclick="closePlayer()">Close</button>
+    </div>
+    <iframe id="player-frame" style="width:100%; height:calc(100% - 40px); border:none;"></iframe>
+  </dialog>
+
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+    import { getFirestore, collection, getDocs } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyARzV5vEDKE0Rh1UN8Ixa50iY2TS9m4FRg",
+      authDomain: "arcadia-6c1b8.firebaseapp.com",
+      projectId: "arcadia-6c1b8"
+    };
+
+    let games = [
+      {
+        id: 'bopiblox-3d',
+        title: 'BopiBlox 3D',
+        creator: 'skibidiw63',
+        tags: ['3D Platformer', 'Three.js'],
+        type: 'web',
+        webUrl: 'https://threejs.org/examples/webgl_animation_skinning_morph.html',
+        devlog: 'Update v1.2: Added wall-jumping, custom sound folders, and 12 playable levels!'
+      }
+    ];
+
+    if (firebaseConfig.apiKey !== "YOUR_API_KEY") {
+      const app = initializeApp(firebaseConfig);
+      const db = getFirestore(app);
+      const snap = await getDocs(collection(db, "arcadia_games"));
+      if (!snap.empty) games = snap.docs.map(d => d.data());
+    }
+
+    document.getElementById('store-grid').innerHTML = games.map(g => {
+      const bannerStyle = g.bannerUrl ? `background-image:url('${g.bannerUrl}');` : '';
+      return `
+        <div class="card">
+          <div class="card-banner" style="${bannerStyle}">${g.bannerUrl ? '' : g.title}</div>
+          <div class="card-body">
+            <div>
+              <h3 style="margin:0 0 6px 0; color:#fff;">${g.title}</h3>
+              <div>${(g.tags || []).map(t => `<span class="tag">${t}</span>`).join('')}</div>
+              <p style="font-size:13px; color:#8f98a0;">By ${g.creator}</p>
+              <div class="devlog-box"><strong>Latest Devlog:</strong> ${g.devlog || 'No devlogs yet.'}</div>
+            </div>
+            <div class="btn-row">
+              ${g.type === 'web' ? `<button class="btn btn-browser" onclick="openPlayer('${g.title}', '${g.webUrl}')">Play in Browser</button>` : ''}
+              <a class="btn btn-arcadia" href="arcadia://install/${g.id}">Install in Arcadia App</a>
+            </div>
+          </div>
+        </div>
+      `;
+    }).join('');
+
+    window.openPlayer = (title, url) => {
+      document.getElementById('player-title').innerText = title;
+      document.getElementById('player-frame').src = url;
+      document.getElementById('player-modal').showModal();
+    };
+
+    window.closePlayer = () => {
+      document.getElementById('player-frame').src = '';
+      document.getElementById('player-modal').close();
+    };
+  </script>
+</body>
+</html>
